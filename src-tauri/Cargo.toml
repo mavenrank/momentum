@@ -1,6 +1,6 @@
 [package]
 name = "momentum"
-version = "0.9.2"
+version = "0.10.0"
 description = "Momentum planner, wrapped in a Tauri shell"
 authors = ["Ananth"]
 license = ""
