@@ -7,12 +7,12 @@ Use concise conventional commit messages:
 | Type | Meaning | Example |
 | --- | --- | --- |
 | `feat` | A new feature | `feat: add weekly review view` |
-| `fix` | A bug fix | `fix: keep imported habits active` |
+| `fix` | A bug fix | `fix: keep imported areas active` |
 | `docs` | Documentation changes only | `docs: update roadmap` |
 | `style` | Formatting, whitespace, linting, no behavior change | `style: format planner controls` |
 | `refactor` | Code restructuring without behavior changes | `refactor: split daily task editor` |
 | `perf` | Performance improvements | `perf: reduce planner recalculation` |
-| `test` | Adding or updating tests | `test: add habit persistence tests` |
+| `test` | Adding or updating tests | `test: add task persistence tests` |
 | `build` | Build system or dependency changes | `build: update vite config` |
 | `ci` | CI/CD configuration changes | `ci: add build workflow` |
 | `chore` | Miscellaneous maintenance | `chore: update gitignore` |

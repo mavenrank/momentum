@@ -1,27 +1,44 @@
 # Roadmap
 
-## Phase 1: Solo Planner
+Momentum is a local-first personal planner: tasks, a three-day and weekly Planner, a Calendar, and
+Domains, Areas and Pursuits to organize work. Habits and journaling live in a separate app, `better.`.
 
-- Daily planner with categorized tasks, top focus, satisfying completion, and journal.
-- Weekly planner for broader focus, priority buckets, follow-ups, and notes.
-- Monthly overview for scanning the top daily planner items.
-- Dynamic habit tracking.
-- Local storage with JSON import/export.
+## Done
 
-## Phase 2: Better Portability
+- **0.4–0.6:** model-first rebuild: IndexedDB storage with tasks stored as their own rows,
+  natural-language quick add, the three-day Planner, Week view, time-blocking, and folder backups.
+- **0.7:** a shared command layer with safety checks, used by both the UI and a CLI, and a
+  year-scale test dataset. The Tauri desktop shell stores data as a folder of JSON.
+- **0.8–0.9:** Domains, Areas and Pursuits; the All Tasks table; task pages with related tasks and
+  follow-ups; the side-by-side Calendar.
+- **0.10:** Habits and Journal removed; they now live in `better.`.
 
-- File-based sync workflow using a small JSON file.
-- Conflict handling for importing newer or older planner data.
-- Optional encrypted backup export.
+## Now: audit
 
-## Phase 3: Accountability Buddy
+A full pass over the code and the UI, looking for:
 
-- Share read-only planner summaries with a friend.
-- Track friend check-ins.
-- Add accountability prompts and weekly review summaries.
+- Bugs, especially in planner interactions, scheduling, and storage.
+- Over-complication: code that can be smaller, abstractions with one user, duplicated logic
+  (for example `scripts/momentum-data.mjs` and `tauriStore.ts` both define the folder layout).
+- UI inconsistencies and rough edges.
+- Anything that would block sync (see below).
 
-## Phase 4: Multi-Device Future
+## Next: bug-fix pass
 
-- Evaluate backend options only after the local-first app feels solid.
-- Possible candidates: SQLite-backed desktop wrapper, Supabase, or a small custom API.
-- Consider Next.js only if routing, server features, or auth become important.
+Fix what the audit and the owner's own testing turn up, until there is a version solid enough to
+build sync on.
+
+## Then: sync across devices
+
+Modeled on `better.`'s sync, which works well. Work that has to come first:
+
+- **Task IDs that cannot collide.** IDs come from one counter (`nextTaskId`) plus a per-device tag.
+  Two devices offline could still both hand out the same counter value, so the merge has to be
+  checked against this.
+- **Mergeable records.** Every record carries `updatedAt`, and deletions are kept as tombstones
+  (`deletedAt`) in IndexedDB. The Tauri folder store has no tombstones yet.
+- **One storage format** that both the browser and the desktop shell sync through.
+
+## After: phone version
+
+A mobile build, following `better.`'s Android work.
