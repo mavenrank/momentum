@@ -239,7 +239,7 @@ export const TaskCard = React.forwardRef<HTMLDivElement, TaskCardProps>(function
                 />
               ) : null}
               {time ? (
-                <span className="shrink-0 font-mono text-xs text-muted-foreground">{time}</span>
+                <span className="font-schedule shrink-0 text-xs text-muted-foreground">{time}</span>
               ) : null}
               {task.allDay ? (
                 <span className="shrink-0 rounded bg-muted px-1 text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground">

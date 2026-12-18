@@ -128,7 +128,7 @@ export function TaskSuggestion({
                     onSetTime(preset);
                     setOpen(false);
                   }}
-                  className="shrink-0 rounded border px-1 py-0.5 font-mono text-[0.6875rem] text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="font-schedule shrink-0 rounded border px-1 py-0.5 text-[0.6875rem] text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   {preset.slice(0, 2)}
                 </button>

@@ -152,7 +152,7 @@ const DayCell = React.memo(function DayCell({
             )}
             <span className="min-w-0 flex-1 truncate">{task.title}</span>
             {task.timeOfDay ? (
-              <span className="shrink-0 font-mono text-[0.6875rem] text-muted-foreground">
+              <span className="font-schedule shrink-0 text-[0.6875rem] text-muted-foreground">
                 {formatTimeOfDay(task.timeOfDay).split("–")[0]}
               </span>
             ) : null}

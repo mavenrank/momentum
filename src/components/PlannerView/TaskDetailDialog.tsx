@@ -153,7 +153,7 @@ export function TaskDetailDialog({
               className="size-2.5 rounded-full"
               style={{ backgroundColor: getAreaColor(areas, draft.area) }}
             />
-            <span className="font-mono text-xs text-muted-foreground">{draft.id}</span>
+            <span className="font-schedule text-xs text-muted-foreground">{draft.id}</span>
           </DialogTitle>
         </DialogHeader>
 
@@ -209,7 +209,7 @@ export function TaskDetailDialog({
               <Textarea
                 value={draft.description ?? ""}
                 placeholder="Room for the full context — notes, links, acceptance criteria…"
-                className="mt-2 min-h-48 font-mono text-sm leading-relaxed"
+                className="mt-2 min-h-48 font-sans text-sm leading-relaxed"
                 onChange={(event) => update("description", event.target.value)}
               />
             </CollapsibleContent>
@@ -376,7 +376,7 @@ export function TaskDetailDialog({
             <div className="rounded-md border bg-muted/30 px-3 py-2 text-xs">
               {parent ? (
                 <p className="text-muted-foreground">
-                  Follow-up of <span className="font-mono">{parent.id}</span> — {parent.title}
+                  Follow-up of <span className="font-schedule">{parent.id}</span> — {parent.title}
                 </p>
               ) : null}
               {followUps.length > 0 ? (

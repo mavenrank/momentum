@@ -306,6 +306,14 @@
   }
 }
 
+/* Planner and calendar metadata: proportional letters with steady-width digits. */
+.font-schedule {
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  letter-spacing: -0.015em;
+}
+
 @keyframes momentum-roll-out-left {
   from { opacity: 1; transform: translateX(0); }
   to { opacity: 0; transform: translateX(-35%); }

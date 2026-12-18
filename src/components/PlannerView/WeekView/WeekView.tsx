@@ -151,7 +151,7 @@ function DayColumn({
         <span className={cn(isToday && "text-primary")}>{formatDayHeader(date)}</span>
         <span className="flex items-center gap-1.5">
           {tasks.length > 0 ? <Badge variant="muted">{tasks.length}</Badge> : null}
-          <span className="font-mono text-[0.6875rem] font-normal text-muted-foreground">
+          <span className="font-schedule text-[0.6875rem] text-muted-foreground">
             ⌃⇧{index + 1}
           </span>
         </span>

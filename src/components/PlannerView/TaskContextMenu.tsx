@@ -93,7 +93,7 @@ export function TaskContextMenu({
   return (
     <ContextMenu position={position} onClose={onClose}>
       <div className="truncate px-2 pb-1 pt-1 text-xs font-medium">{task.title}</div>
-      <div className="px-2 pb-1 font-mono text-[0.6875rem] text-muted-foreground">{task.id}</div>
+      <div className="font-schedule px-2 pb-1 text-[0.6875rem] text-muted-foreground">{task.id}</div>
 
       <div className="shrink-0">
       <ContextMenuSeparator />
@@ -101,13 +101,13 @@ export function TaskContextMenu({
       <ContextMenuItem onClick={() => run(() => actions.openDetails(task.id))}>
         <Pencil className="size-3.5" />
         Open details
-        <kbd className="ml-auto font-mono text-[0.6875rem] text-muted-foreground">⌥↵</kbd>
+        <kbd className="font-schedule ml-auto text-[0.6875rem] text-muted-foreground">⌥↵</kbd>
       </ContextMenuItem>
 
       <ContextMenuItem onClick={() => run(() => actions.toggleDone(task.id))}>
         <CircleDot className="size-3.5" />
         {done ? "Mark as not done" : "Mark as done"}
-        <kbd className="ml-auto font-mono text-[0.6875rem] text-muted-foreground">Space</kbd>
+        <kbd className="font-schedule ml-auto text-[0.6875rem] text-muted-foreground">Space</kbd>
       </ContextMenuItem>
 
       <ContextMenuSeparator />

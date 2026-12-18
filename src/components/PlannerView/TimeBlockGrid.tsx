@@ -346,7 +346,7 @@ function TimeBlock({
         {!dense || preview ? (
           <span
             className={cn(
-              "mt-auto font-mono text-[0.6875rem] leading-none",
+              "font-schedule mt-auto text-[0.6875rem] leading-none",
               preview ? "font-semibold text-foreground" : "text-muted-foreground",
             )}
           >
@@ -483,7 +483,7 @@ function DayLane({
           style={{ top: minutesToOffset(preview, dayWindow) }}
         >
           <span className="h-0.5 flex-1 bg-primary" />
-          <span className="rounded-l bg-primary px-1 font-mono text-[0.6875rem] text-primary-foreground">
+          <span className="font-schedule rounded-l bg-primary px-1 text-[0.6875rem] text-primary-foreground">
             {formatTimeOfDay(minutesToTime(preview))}
           </span>
         </div>
@@ -630,7 +630,7 @@ export function TimeBlockGrid({
               return (
                 <span
                   key={minutes}
-                  className="absolute right-2 -translate-y-1/2 font-mono text-xs tabular-nums text-muted-foreground"
+                  className="font-schedule absolute right-2 -translate-y-1/2 text-xs text-muted-foreground"
                   style={{ top: index * HOUR_HEIGHT }}
                 >
                   {formatTimeOfDay(minutesToTime(Math.min(minutes, 23 * 60 + 59)))}
@@ -667,7 +667,7 @@ export function TimeBlockGrid({
               style={{ top: minutesToOffset(nowMinutes, dayWindow) }}
             >
               <span className={cn(GUTTER, "shrink-0 pr-1 text-right")}>
-                <span className="rounded bg-[var(--priority-must)] px-1 font-mono text-[0.6875rem] text-white">
+                <span className="font-schedule rounded bg-[var(--priority-must)] px-1 text-[0.6875rem] text-white">
                   {formatTimeOfDay(minutesToTime(nowMinutes))}
                 </span>
               </span>

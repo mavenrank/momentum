@@ -298,7 +298,7 @@ export function QuickAdd({
                     />
                     <span className="min-w-0 flex-1 truncate">{areaPath({ areas, domains }, area.id)}</span>
                     {index === areaIndex ? (
-                      <kbd className="shrink-0 rounded border px-1 font-mono text-[0.6875rem] text-muted-foreground">
+                      <kbd className="font-schedule shrink-0 rounded border px-1 text-[0.6875rem] text-muted-foreground">
                         Tab
                       </kbd>
                     ) : null}
