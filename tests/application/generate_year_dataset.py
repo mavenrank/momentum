@@ -7,18 +7,14 @@ from pathlib import Path
 if __package__:
     from .dataset import (
         area_commands,
-        habit_create_commands,
-        habit_log_commands,
-        journal_and_week_commands,
+        week_commands,
         task_commands,
     )
     from .harness import MomentumCli
 else:
     from dataset import (
         area_commands,
-        habit_create_commands,
-        habit_log_commands,
-        journal_and_week_commands,
+        week_commands,
         task_commands,
     )
     from harness import MomentumCli
@@ -39,21 +35,7 @@ def main() -> None:
 
     cli = MomentumCli(args.data)
     cli.batch(area_commands() + task_commands(count=args.count, seed=args.seed, year=args.year))
-    data = cli.inspect()
-    task_ids = [task["id"] for entry in data["daily"].values() for task in entry["tasks"]]
-
-    cli.batch(habit_create_commands())
-    data = cli.inspect()
-    generated_habits = [
-        habit["id"]
-        for habit in data["habits"]
-        if habit["name"] not in {"Plan the day", "Journal"}
-    ]
-
-    cli.batch(
-        journal_and_week_commands(year=args.year, seed=args.seed, task_ids=task_ids)
-        + habit_log_commands(generated_habits, year=args.year, seed=args.seed)
-    )
+    cli.batch(week_commands(year=args.year))
     report = cli.validate()
     status = cli.run("status")["result"]
 

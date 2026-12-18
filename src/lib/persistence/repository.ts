@@ -2,13 +2,9 @@ import type { Table } from "dexie";
 
 import {
   db,
-  habitLogKey,
   META_KEYS,
   type AreaRow,
   type DomainRow,
-  type DailyNoteRow,
-  type HabitLogRow,
-  type HabitRow,
   type PursuitRow,
   type TaskRow,
   type WeeklyRow,
@@ -46,52 +42,22 @@ export interface Repository {
 /** The database rows a given `PlannerData` describes. */
 interface Projection {
   tasks: Map<string, TaskRow>;
-  dailyNotes: Map<string, DailyNoteRow>;
   weekly: Map<string, WeeklyRow>;
-  habits: Map<string, HabitRow>;
-  habitLogs: Map<string, HabitLogRow>;
   areas: Map<string, AreaRow>;
   domains: Map<string, DomainRow>;
   pursuits: Map<string, PursuitRow>;
 }
 
 function project(data: PlannerData): Projection {
-  const tasks: TaskRow[] = [];
-  const dailyNotes: DailyNoteRow[] = [];
-
-  for (const entry of Object.values(data.daily)) {
-    for (const task of entry.tasks) {
-      tasks.push({ ...task, homeDate: taskHomeDate(task) });
-    }
-    // An empty note on a day with no tasks is not worth a row.
-    if (entry.note || entry.taskReferences.length > 0) {
-      dailyNotes.push({
-        date: entry.date,
-        note: entry.note,
-        taskReferences: entry.taskReferences,
-        updatedAt: "",
-      });
-    }
-  }
+  const tasks: TaskRow[] = Object.values(data.daily).flatMap((entry) =>
+    entry.tasks.map((task) => ({ ...task, homeDate: taskHomeDate(task) })),
+  );
 
   return {
     tasks: index(tasks, (row) => row.id),
-    dailyNotes: index(dailyNotes, (row) => row.date),
     weekly: index(
       Object.values(data.weekly).map((entry) => ({ ...entry, updatedAt: "" })),
       (row) => row.weekStart,
-    ),
-    habits: index(
-      data.habits.map((habit) => ({ ...habit, updatedAt: "" })),
-      (row) => row.id,
-    ),
-    habitLogs: index(
-      data.habitLogs.map((log) => ({
-        ...log,
-        id: habitLogKey(log.habitId, log.date),
-        updatedAt: "",
-      })),
-      (row) => row.id,
     ),
     areas: index(
       data.areas.map((area) => ({ ...area, updatedAt: "" })),
@@ -105,10 +71,7 @@ function project(data: PlannerData): Projection {
 function emptyProjection(): Projection {
   return {
     tasks: new Map(),
-    dailyNotes: new Map(),
     weekly: new Map(),
-    habits: new Map(),
-    habitLogs: new Map(),
     areas: new Map(),
     domains: new Map(),
     pursuits: new Map(),
@@ -123,12 +86,9 @@ function live<T extends { deletedAt?: string }>(rows: T[]): T[] {
 }
 
 async function readAll(): Promise<{ data: PlannerData; rows: Projection; needsMigration: boolean } | null> {
-  const [tasks, dailyNotes, weekly, habits, habitLogs, areas, domains, pursuits, meta] = await Promise.all([
+  const [tasks, weekly, areas, domains, pursuits, meta] = await Promise.all([
     db.tasks.toArray(),
-    db.dailyNotes.toArray(),
     db.weekly.toArray(),
-    db.habits.toArray(),
-    db.habitLogs.toArray(),
     db.areas.toArray(),
     db.domains.toArray(),
     db.pursuits.toArray(),
@@ -142,30 +102,16 @@ async function readAll(): Promise<{ data: PlannerData; rows: Projection; needsMi
   const storedVersion = Number(metaMap.get(META_KEYS.version));
   if (storedVersion > 4) throw new Error(`Unsupported future planner schema ${storedVersion}.`);
 
-  const liveTasks = live(tasks);
-  const liveNotes = live(dailyNotes);
-
-  // Rebuild the day-keyed shape the app works in. A day exists if it holds
-  // tasks, a note, or both.
+  // Rebuild the day-keyed shape the app works in.
   const daily: Record<string, DailyEntry> = {};
-  const ensure = (date: string): DailyEntry =>
-    (daily[date] ??= { date, tasks: [], note: "", taskReferences: [] });
-
-  for (const task of liveTasks) {
-    ensure(task.homeDate).tasks.push(task);
-  }
-  for (const note of liveNotes) {
-    const entry = ensure(note.date);
-    entry.note = note.note;
-    entry.taskReferences = note.taskReferences;
+  for (const task of live(tasks)) {
+    (daily[task.homeDate] ??= { date: task.homeDate, tasks: [] }).tasks.push(task);
   }
 
   const raw = {
     version: storedVersion,
     daily,
     weekly: Object.fromEntries(live(weekly).map((entry) => [entry.weekStart, entry])),
-    habits: live(habits),
-    habitLogs: live(habitLogs).map(({ habitId, date, done }) => ({ habitId, date, done })),
     areas: live(areas),
     domains: live(domains),
     pursuits: live(pursuits),
@@ -181,10 +127,7 @@ async function readAll(): Promise<{ data: PlannerData; rows: Projection; needsMi
     needsMigration: storedVersion < 4,
     rows: {
       tasks: index(tasks, (row) => row.id),
-      dailyNotes: index(dailyNotes, (row) => row.date),
       weekly: index(weekly, (row) => row.weekStart),
-      habits: index(habits, (row) => row.id),
-      habitLogs: index(habitLogs, (row) => row.id),
       areas: index(areas, (row) => row.id),
       domains: index(domains, (row) => row.id),
       pursuits: index(pursuits, (row) => row.id),
@@ -228,13 +171,6 @@ async function writeChanges(previous: Projection, data: PlannerData): Promise<Pr
   const next = project(data);
 
   const tasks = planWrite(db.tasks, previous.tasks, next.tasks, (row) => row.id, now);
-  const dailyNotes = planWrite(
-    db.dailyNotes,
-    previous.dailyNotes,
-    next.dailyNotes,
-    (row) => row.date,
-    now,
-  );
   const weekly = planWrite(
     db.weekly,
     previous.weekly,
@@ -242,24 +178,16 @@ async function writeChanges(previous: Projection, data: PlannerData): Promise<Pr
     (row) => row.weekStart,
     now,
   );
-  const habits = planWrite(db.habits, previous.habits, next.habits, (row) => row.id, now);
-  const habitLogs = planWrite(
-    db.habitLogs,
-    previous.habitLogs,
-    next.habitLogs,
-    (row) => row.id,
-    now,
-  );
   const areas = planWrite(db.areas, previous.areas, next.areas, (row) => row.id, now);
   const domains = planWrite(db.domains, previous.domains, next.domains, (row) => row.id, now);
   const pursuits = planWrite(db.pursuits, previous.pursuits, next.pursuits, (row) => row.id, now);
 
-  const plans = [tasks, dailyNotes, weekly, habits, habitLogs, areas, domains, pursuits];
+  const plans = [tasks, weekly, areas, domains, pursuits];
   const touched = plans.some((plan) => plan.rows.length > 0);
 
   await db.transaction(
     "rw",
-    [db.tasks, db.dailyNotes, db.weekly, db.habits, db.habitLogs, db.areas, db.domains, db.pursuits, db.meta],
+    [db.tasks, db.weekly, db.areas, db.domains, db.pursuits, db.meta],
     async () => {
       await Promise.all(plans.map((plan) => plan.write()));
 
@@ -273,10 +201,7 @@ async function writeChanges(previous: Projection, data: PlannerData): Promise<Pr
 
   return {
     tasks: tasks.fold(),
-    dailyNotes: dailyNotes.fold(),
     weekly: weekly.fold(),
-    habits: habits.fold(),
-    habitLogs: habitLogs.fold(),
     areas: areas.fold(),
     domains: domains.fold(),
     pursuits: pursuits.fold(),
@@ -289,7 +214,7 @@ async function writeChanges(previous: Projection, data: PlannerData): Promise<Pr
  */
 async function purgeTombstones(): Promise<void> {
   const cutoff = new Date(Date.now() - TOMBSTONE_TTL_DAYS * 86_400_000).toISOString();
-  const tables: Table[] = [db.tasks, db.dailyNotes, db.weekly, db.habits, db.habitLogs, db.areas, db.domains, db.pursuits];
+  const tables: Table[] = [db.tasks, db.weekly, db.areas, db.domains, db.pursuits];
 
   await Promise.all(
     tables.map((table) =>

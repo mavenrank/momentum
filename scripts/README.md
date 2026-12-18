@@ -5,7 +5,7 @@ Tooling that lives alongside the app but operates on things outside it.
 ## `momentum.ts`
 
 A command interface over Momentum's shared application rules. It supports task,
-journal, weekly-note, Domain, Area, Pursuit, and habit operations; JSON output; atomic batches;
+weekly-note, Domain, Area, and Pursuit operations; JSON output; atomic batches;
 conflict policies; dry runs; optimistic revisions; idempotency keys; audit
 history; and full-store validation.
 
@@ -86,11 +86,9 @@ momentum-data/
   domains.json
   areas.json
   pursuits.json
-  habits.json
-  habit-logs.json
   weeks.json           weekly notes keyed by week start
   months/
-    2026-07.json       tasks *created* in July, plus July's day notes
+    2026-07.json       tasks *created* in July
     2026-08.json
 ```
 

@@ -72,9 +72,6 @@ export interface DailyEntry {
   date: string;
   /** Tasks created or scheduled on this day. */
   tasks: DailyTask[];
-  note: string;
-  /** Task IDs referenced via @-mentions in the journal note. */
-  taskReferences: string[];
 }
 
 export interface WeeklyEntry {
@@ -104,26 +101,10 @@ export interface Pursuit {
   completedAt?: string;
 }
 
-export interface Habit {
-  id: string;
-  name: string;
-  color: string;
-  createdAt: string;
-  archived: boolean;
-}
-
-export interface HabitLog {
-  habitId: string;
-  date: string;
-  done: boolean;
-}
-
 export interface PlannerData {
   version: 4;
   daily: Record<string, DailyEntry>;
   weekly: Record<string, WeeklyEntry>;
-  habits: Habit[];
-  habitLogs: HabitLog[];
   domains: Domain[];
   areas: Area[];
   pursuits: Pursuit[];

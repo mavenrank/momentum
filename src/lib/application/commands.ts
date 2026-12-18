@@ -1,10 +1,8 @@
 import { nextCustomAreaColor } from "../areas";
 import { areaAcceptsPursuit, consolidateDuplicateDomains, resolveArea, resolveDomain, seedDomains, seedOrganizedAreas } from "../organization";
 import { addDays, toDateKey } from "../date";
-import { extractTaskReferences } from "../journal";
 import {
   addTask,
-  createDailyEntry,
   createId,
   deleteTask,
   findTask,
@@ -23,7 +21,6 @@ import type {
   Area,
   DailyTask,
   Domain,
-  Habit,
   PlannerData,
   Pursuit,
   PursuitStatus,
@@ -48,8 +45,6 @@ export type CommandErrorCode =
   | "DOMAIN_EXISTS"
   | "AREA_PURSUIT_MISMATCH"
   | "INVALID_MERGE"
-  | "HABIT_EXISTS"
-  | "HABIT_NOT_FOUND"
   | "PURSUIT_NOT_FOUND"
   | "PURSUIT_INACTIVE"
   | "PURSUIT_OPEN_TASKS"
@@ -84,7 +79,6 @@ export type PlannerCommand =
       scheduledDate?: string;
       conflictPolicy?: ConflictPolicy;
     }
-  | { type: "journal.set"; date: string; note: string }
   | { type: "weekly.set"; weekStart: string; notes: string }
   | { type: "domain.create"; name: string; color?: string }
   | { type: "domain.consolidateDuplicates" }
@@ -95,9 +89,6 @@ export type PlannerCommand =
   | { type: "area.restoreDefaults" }
   | { type: "pursuit.create"; name: string; homeAreaId: string }
   | { type: "pursuit.update"; pursuitId: string; patch: Partial<Pick<Pursuit, "name" | "homeAreaId" | "participatingAreaIds" | "status">> }
-  | { type: "habit.create"; name: string; color?: string; createdDate?: string }
-  | { type: "habit.archive"; habitId: string; archived?: boolean }
-  | { type: "habit.toggle"; habitId: string; date: string }
   | { type: "maintenance.collectStale"; today?: string };
 
 export interface CommandContext {
@@ -126,8 +117,6 @@ export type PlannerCommandExecutor = (
   command: PlannerCommand,
   context?: CommandContext,
 ) => PlannerCommandResult;
-
-const HABIT_COLORS = ["#287c76", "#a45c40", "#5b6c91", "#8a6f3d", "#6b705c"];
 
 function success(
   data: PlannerData,
@@ -464,25 +453,6 @@ export function executePlannerCommand(
       );
     }
 
-    case "journal.set": {
-      if (!isValidDateKey(command.date)) {
-        return failure(data, "INVALID_DATE", `Invalid journal date: ${command.date}.`);
-      }
-      const entry = data.daily[command.date] ?? createDailyEntry(command.date);
-      const next = {
-        ...data,
-        daily: {
-          ...data.daily,
-          [command.date]: {
-            ...entry,
-            note: command.note,
-            taskReferences: extractTaskReferences(command.note),
-          },
-        },
-      };
-      return success(touch(next, now), next.daily[command.date]);
-    }
-
     case "weekly.set": {
       if (!isValidDateKey(command.weekStart)) {
         return failure(data, "INVALID_DATE", `Invalid week start: ${command.weekStart}.`);
@@ -674,70 +644,6 @@ export function executePlannerCommand(
       const wanted = seedOrganizedAreas(makeId, now.toISOString(), domains);
       const additions = wanted.filter((seed) => !data.areas.some((area) => area.domainId === seed.domainId && area.name === seed.name));
       return success(touch({ ...data, domains, areas: [...data.areas, ...additions] }, now), additions);
-    }
-
-    case "habit.create": {
-      const name = command.name.trim();
-      if (!name) {
-        return failure(data, "INVALID_NAME", "Habit name cannot be empty.");
-      }
-      if (data.habits.some((habit) => habit.name.toLowerCase() === name.toLowerCase())) {
-        return failure(data, "HABIT_EXISTS", `Habit already exists: ${name}.`);
-      }
-      const createdDate = command.createdDate ?? toDateKey(now);
-      if (!isValidDateKey(createdDate)) {
-        return failure(data, "INVALID_DATE", `Invalid habit creation date: ${createdDate}.`);
-      }
-      const habit: Habit = {
-        id: makeId(),
-        name,
-        color: command.color ?? HABIT_COLORS[data.habits.length % HABIT_COLORS.length],
-        createdAt: createdDate,
-        archived: false,
-      };
-      return success(touch({ ...data, habits: [...data.habits, habit] }, now), habit);
-    }
-
-    case "habit.archive": {
-      const habit = data.habits.find((entry) => entry.id === command.habitId);
-      if (!habit) {
-        return failure(data, "HABIT_NOT_FOUND", `Habit not found: ${command.habitId}.`);
-      }
-      const archived = command.archived ?? true;
-      const nextHabit = { ...habit, archived };
-      return success(
-        touch(
-          {
-            ...data,
-            habits: data.habits.map((entry) => (entry.id === habit.id ? nextHabit : entry)),
-          },
-          now,
-        ),
-        nextHabit,
-      );
-    }
-
-    case "habit.toggle": {
-      if (!isValidDateKey(command.date)) {
-        return failure(data, "INVALID_DATE", `Invalid habit date: ${command.date}.`);
-      }
-      if (!data.habits.some((habit) => habit.id === command.habitId)) {
-        return failure(data, "HABIT_NOT_FOUND", `Habit not found: ${command.habitId}.`);
-      }
-      const existing = data.habitLogs.find(
-        (log) => log.habitId === command.habitId && log.date === command.date,
-      );
-      const nextLog = {
-        habitId: command.habitId,
-        date: command.date,
-        done: !(existing?.done ?? false),
-      };
-      const habitLogs = existing
-        ? data.habitLogs.map((log) =>
-            log.habitId === command.habitId && log.date === command.date ? nextLog : log,
-          )
-        : [...data.habitLogs, nextLog];
-      return success(touch({ ...data, habitLogs }, now), nextLog);
     }
 
     case "maintenance.collectStale": {

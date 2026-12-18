@@ -244,12 +244,6 @@ export function DataView({ data, replaceData, embedded = false }: DataViewProps)
               <span className="font-medium">{Object.keys(data.weekly).length}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-muted-foreground">Stored habits (hidden)</span>
-              <span className="font-medium">
-                {data.habits.length}
-              </span>
-            </div>
-            <div className="flex justify-between">
               <span className="text-muted-foreground">Next task ID</span>
               <span className="font-mono text-xs">{data.nextTaskId}</span>
             </div>

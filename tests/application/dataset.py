@@ -3,7 +3,7 @@ from __future__ import annotations
 import random
 from collections import defaultdict
 from datetime import date, timedelta
-from typing import Any, Iterable
+from typing import Any
 
 
 DEFAULT_AREAS = [
@@ -148,30 +148,8 @@ def task_commands(
     return commands
 
 
-def journal_and_week_commands(
-    *,
-    year: int,
-    seed: int,
-    task_ids: list[str],
-) -> list[dict[str, Any]]:
-    rng = random.Random(seed ^ 0x5A17)
-    days = _date_range(date(year, 1, 1), 365 + int(year % 4 == 0))
+def week_commands(*, year: int) -> list[dict[str, Any]]:
     commands: list[dict[str, Any]] = []
-
-    for index, day in enumerate(days):
-        references = rng.sample(task_ids, k=min(len(task_ids), rng.choice([0, 0, 1, 1, 2])))
-        mention_text = " ".join(f"@{task_id}" for task_id in references)
-        commands.append(
-            {
-                "type": "journal.set",
-                "date": day.isoformat(),
-                "note": (
-                    f"Day {index + 1}: reflected on progress, energy, and the next useful step. "
-                    f"{mention_text}"
-                ).strip(),
-            }
-        )
-
     first = date(year, 1, 1)
     monday = first - timedelta(days=first.weekday())
     while monday.year <= year:
@@ -184,27 +162,4 @@ def journal_and_week_commands(
         )
         monday += timedelta(days=7)
 
-    return commands
-
-
-def habit_create_commands() -> list[dict[str, Any]]:
-    return [
-        {"type": "habit.create", "name": name, "createdDate": "2026-01-01"}
-        for name in ["Exercise", "Read", "Meditate", "Plan tomorrow", "Drink water", "No screens late"]
-    ]
-
-
-def habit_log_commands(
-    habit_ids: Iterable[str],
-    *,
-    year: int,
-    seed: int,
-) -> list[dict[str, Any]]:
-    rng = random.Random(seed ^ 0xCAFE)
-    days = _date_range(date(year, 1, 1), 365 + int(year % 4 == 0))
-    commands: list[dict[str, Any]] = []
-    for habit_id in habit_ids:
-        for day in days:
-            if rng.random() < 0.58:
-                commands.append({"type": "habit.toggle", "habitId": habit_id, "date": day.isoformat()})
     return commands

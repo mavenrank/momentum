@@ -11,9 +11,7 @@ from pathlib import Path
 
 from dataset import (
     area_commands,
-    habit_create_commands,
-    habit_log_commands,
-    journal_and_week_commands,
+    week_commands,
     task_commands,
 )
 from harness import MomentumCli
@@ -174,7 +172,7 @@ class MomentumApplicationTests(unittest.TestCase):
             if not active:
                 break
             task_id = rng.choice(active)
-            operation = rng.choice(["schedule", "toggle", "pool", "rename", "delete", "journal"])
+            operation = rng.choice(["schedule", "toggle", "pool", "rename", "delete", "week"])
             if operation == "schedule":
                 day = date(2026, rng.randint(1, 12), rng.randint(1, 28)).isoformat()
                 commands.append({"type": "task.schedule", "taskId": task_id, "date": day})
@@ -192,9 +190,9 @@ class MomentumApplicationTests(unittest.TestCase):
             else:
                 commands.append(
                     {
-                        "type": "journal.set",
-                        "date": date(2026, rng.randint(1, 12), rng.randint(1, 28)).isoformat(),
-                        "note": f"State-machine step {step} references @{task_id}",
+                        "type": "weekly.set",
+                        "weekStart": date(2026, rng.randint(1, 12), rng.randint(1, 28)).isoformat(),
+                        "notes": f"State-machine step {step} mentions {task_id}",
                     }
                 )
 
@@ -213,25 +211,15 @@ class MomentumApplicationTests(unittest.TestCase):
         task_ids = [task["id"] for entry in data["daily"].values() for task in entry["tasks"]]
         self.assertEqual(len(task_ids), count)
 
-        self.cli.batch(habit_create_commands())
-        data = self.cli.inspect()
-        generated_habits = [
-            habit["id"]
-            for habit in data["habits"]
-            if habit["name"] not in {"Plan the day", "Journal"}
-        ]
-        self.cli.batch(
-            journal_and_week_commands(year=2026, seed=seed, task_ids=task_ids)
-            + habit_log_commands(generated_habits, year=2026, seed=seed)
-        )
+        self.cli.batch(week_commands(year=2026))
 
         report = self.cli.validate()
         self.assertTrue(report["valid"], report)
         self.assertEqual(report["warnings"], 0, report)
         final = self.cli.inspect()
-        self.assertGreaterEqual(len(final["daily"]), 365)
+        self.assertEqual(sum(len(entry["tasks"]) for entry in final["daily"].values()), count)
         self.assertGreaterEqual(len(final["weekly"]), 52)
-        self.assertGreater(len(final["habitLogs"]), 500)
+        self.assertNotIn("habits", final)
         self.assertGreaterEqual(len(final["areas"]), 11)
 
 

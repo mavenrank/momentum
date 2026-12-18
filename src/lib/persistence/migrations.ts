@@ -21,8 +21,6 @@ interface V1Task {
 interface V1DailyEntry {
   date?: string;
   tasks?: V1Task[];
-  topFocus?: string;
-  note?: string;
 }
 
 const STATUS_MAP: Record<string, TaskStatus> = {
@@ -93,14 +91,8 @@ function migrateV1ToV2(input: Record<string, unknown>): Record<string, unknown> 
       },
     );
 
-    daily[dateKey] = {
-      date,
-      tasks,
-      // `topFocus` is dropped; anything written there is folded into the note so
-      // no user text is silently lost.
-      note: [entry.topFocus?.trim(), entry.note ?? ""].filter(Boolean).join("\n\n"),
-      taskReferences: [],
-    };
+    // v1 day notes and `topFocus` belonged to the journal, which is gone.
+    daily[dateKey] = { date, tasks };
   }
 
   const legacyWeekly = (input.weekly ?? {}) as Record<string, Record<string, unknown>>;
@@ -118,8 +110,6 @@ function migrateV1ToV2(input: Record<string, unknown>): Record<string, unknown> 
     version: 2,
     daily,
     weekly,
-    habits: Array.isArray(input.habits) ? input.habits : [],
-    habitLogs: Array.isArray(input.habitLogs) ? input.habitLogs : [],
     areas: seedAreas(() => crypto.randomUUID(), now),
     nextTaskId: counter,
     updatedAt: now,

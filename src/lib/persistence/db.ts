@@ -3,8 +3,6 @@ import type {
   Area,
   Domain,
   DailyTask,
-  Habit,
-  HabitLog,
   Pursuit,
   WeeklyEntry,
 } from "../../types/planner";
@@ -38,30 +36,14 @@ export type TaskRow = DailyTask & {
   deletedAt?: string;
 };
 
-/** A day's journal note. Split from its tasks so the two can change apart. */
-export interface DailyNoteRow extends SyncFields {
-  date: string;
-  note: string;
-  taskReferences: string[];
-}
-
 export type WeeklyRow = WeeklyEntry & SyncFields;
 export type AreaRow = Area & SyncFields;
 export type DomainRow = Domain & SyncFields;
-export type HabitRow = Habit & SyncFields;
 export type PursuitRow = Pursuit & SyncFields;
-
-export interface HabitLogRow extends HabitLog, SyncFields {
-  /** `${habitId}::${date}` — the compound primary key. */
-  id: string;
-}
 
 export class MomentumDatabase extends Dexie {
   tasks!: EntityTable<TaskRow, "id">;
-  dailyNotes!: EntityTable<DailyNoteRow, "date">;
   weekly!: EntityTable<WeeklyRow, "weekStart">;
-  habits!: EntityTable<HabitRow, "id">;
-  habitLogs!: EntityTable<HabitLogRow, "id">;
   areas!: EntityTable<AreaRow, "id">;
   domains!: EntityTable<DomainRow, "id">;
   pursuits!: EntityTable<PursuitRow, "id">;
@@ -111,7 +93,6 @@ export class MomentumDatabase extends Dexie {
           .toArray();
 
         const tasks: TaskRow[] = [];
-        const notes: DailyNoteRow[] = [];
 
         for (const entry of legacy) {
           const date = entry.date ?? "";
@@ -124,21 +105,15 @@ export class MomentumDatabase extends Dexie {
               updatedAt: task.updatedAt ?? now,
             });
           }
-
-          notes.push({
-            date,
-            note: entry.note ?? "",
-            taskReferences: entry.taskReferences ?? [],
-            updatedAt: now,
-          });
         }
 
+        // Day notes belonged to the journal, which version 7 removes, so they
+        // are not carried forward.
         await transaction.table("tasks").bulkAdd(tasks);
-        await transaction.table("dailyNotes").bulkAdd(notes);
 
         // Backfill the timestamp every merge will need. Everything present at
         // upgrade time is equally old, so they all get the same instant.
-        for (const name of ["weekly", "habits", "habitLogs", "areas"]) {
+        for (const name of ["weekly", "areas"]) {
           const table = transaction.table<Record<string, unknown>>(name);
           const rows = await table.toArray();
           await table.bulkPut(rows.map((row) => ({ ...row, updatedAt: now })));
@@ -160,6 +135,9 @@ export class MomentumDatabase extends Dexie {
       domains: "id, name, archived, updatedAt, deletedAt",
       pursuits: "id, status, homeAreaId, updatedAt, deletedAt",
     });
+
+    // Schema version 7 — Habits and Journal moved to a separate app.
+    this.version(7).stores({ dailyNotes: null, habits: null, habitLogs: null });
   }
 }
 
@@ -167,8 +145,6 @@ export class MomentumDatabase extends Dexie {
 interface LegacyDailyRow {
   date?: string;
   tasks?: DailyTask[];
-  note?: string;
-  taskReferences?: string[];
 }
 
 export const db = new MomentumDatabase();
@@ -183,7 +159,3 @@ export const META_KEYS = {
   backupDirectory: "backupDirectory",
   backupWrittenAt: "backupWrittenAt",
 } as const;
-
-export function habitLogKey(habitId: string, date: string): string {
-  return `${habitId}::${date}`;
-}

@@ -186,8 +186,6 @@ function summarizeCommand(command: PlannerCommand | PlannerCommand[]): string {
       return `create task “${command.input.title}”`;
     case "task.update":
       return `update task ${command.taskId}`;
-    case "journal.set":
-      return `write journal ${command.date}`;
     default:
       return command.type;
   }
@@ -415,14 +413,12 @@ async function readOnly(args: ParsedArgs): Promise<CliResponse> {
       ok: true,
       command: "status",
       revision: store.revision,
-      message: `${tasks.length} tasks, ${store.data.domains.length} domains, ${store.data.areas.length} areas, ${store.data.pursuits.length} pursuits, ${store.data.habits.length} habits.`,
+      message: `${tasks.length} tasks, ${store.data.domains.length} domains, ${store.data.areas.length} areas, ${store.data.pursuits.length} pursuits.`,
       result: {
         tasks: tasks.length,
         domains: store.data.domains.length,
         areas: store.data.areas.length,
         pursuits: store.data.pursuits.length,
-        habits: store.data.habits.length,
-        journalDays: Object.values(store.data.daily).filter((entry) => entry.note.trim()).length,
         weeklyNotes: Object.values(store.data.weekly).filter((entry) => entry.notes.trim()).length,
         dataPath: dataPath(args),
       },
@@ -541,15 +537,6 @@ async function readOnly(args: ParsedArgs): Promise<CliResponse> {
     return { ok: true, command: "task.list", revision: store.revision, message: `${selected.length} tasks in ${pursuit.name}.`, result: selected };
   }
 
-  if (scope === "habit" && action === "list") {
-    return { ok: true, command: "habit.list", revision: store.revision, message: `${store.data.habits.length} habits.`, result: store.data.habits };
-  }
-
-  if (scope === "journal" && action === "show") {
-    const date = rest[0] ?? requireValue(args, "date");
-    return { ok: true, command: "journal.show", revision: store.revision, message: date, result: store.data.daily[date]?.note ?? "" };
-  }
-
   if (scope === "week" && action === "show") {
     const weekStart = rest[0] ?? requireValue(args, "date");
     return { ok: true, command: "week.show", revision: store.revision, message: weekStart, result: store.data.weekly[weekStart]?.notes ?? "" };
@@ -620,7 +607,6 @@ function mutationFromArgs(args: ParsedArgs): PlannerCommand | null {
   if (scope === "task" && action === "complete") return { type: "task.update", taskId: rest[0] ?? "", patch: { status: "done" } };
   if (scope === "task" && action === "schedule") return { type: "task.schedule", taskId: rest[0] ?? "", date: requireValue(args, "date"), conflictPolicy: conflictPolicy(args) };
   if (scope === "task" && action === "pool") return { type: "task.returnToPool", taskId: rest[0] ?? "" };
-  if (scope === "journal" && action === "set") return { type: "journal.set", date: requireValue(args, "date"), note: flagString(args, "note") ?? rest.join(" ") };
   if (scope === "week" && action === "set") return { type: "weekly.set", weekStart: requireValue(args, "date"), notes: flagString(args, "note") ?? rest.join(" ") };
   if (scope === "domain" && action === "create") return { type: "domain.create", name: rest.join(" ") || requireValue(args, "name"), color: flagString(args, "color") };
   if (scope === "domain" && action === "consolidate") return { type: "domain.consolidateDuplicates" };
@@ -644,9 +630,6 @@ function mutationFromArgs(args: ParsedArgs): PlannerCommand | null {
   if (scope === "pursuit" && action === "resume") return { type: "pursuit.update", pursuitId: rest[0] ?? "", patch: { status: "active" } };
   if (scope === "pursuit" && action === "complete") return { type: "pursuit.update", pursuitId: rest[0] ?? "", patch: { status: "completed" } };
   if (scope === "pursuit" && action === "archive") return { type: "pursuit.update", pursuitId: rest[0] ?? "", patch: { status: "archived" } };
-  if (scope === "habit" && action === "create") return { type: "habit.create", name: rest.join(" ") || requireValue(args, "name"), color: flagString(args, "color"), createdDate: flagString(args, "date") };
-  if (scope === "habit" && action === "toggle") return { type: "habit.toggle", habitId: rest[0] ?? "", date: requireValue(args, "date") };
-  if (scope === "habit" && action === "archive") return { type: "habit.archive", habitId: rest[0] ?? "" };
   return null;
 }
 
@@ -689,14 +672,12 @@ const HELP = `Momentum CLI — command access to the shared application rules
   momentum task complete|delete|pool <id>
   momentum task link|unlink <id> <related-task-id>
   momentum task schedule <id> --date YYYY-MM-DD
-  momentum journal set --date YYYY-MM-DD --note "..."
   momentum week set --date YYYY-MM-DD --note "..."
   momentum domain create|list|tasks|rename|recolor|archive|restore|consolidate
   momentum area create --domain id|name; area list|tasks|rename|move|recolor|archive|restore|merge|restore-defaults
   momentum pursuit create "Launch" --area "Work / General"
   momentum pursuit areas <id> --areas <participating-area-id>,<other-id>
   momentum pursuit list|show|tasks|rename|area|pause|resume|complete|archive
-  momentum habit create|list|toggle|archive
   momentum status | validate | inspect | audit
   momentum batch --file commands.json | --stdin
   momentum export --out backup.json

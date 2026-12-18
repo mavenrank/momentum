@@ -249,7 +249,7 @@ describe("planner commands", () => {
     const data = createEmptyData();
     const work = { id: "legacy-work", name: "Work", color: "#a45c40", createdAt: "2026-08-25T10:00:00.000Z", archived: false };
     data.daily["2026-08-25"] = {
-      date: "2026-08-25", note: "", taskReferences: [],
+      date: "2026-08-25",
       tasks: [
         { id: "T-20260825-0001-tt", title: "Old task", status: "pool", area: "Work", relationships: { dependsOn: [], blocks: [], related: [] }, createdAt: "2026-08-25T10:00:00.000Z", updatedAt: "2026-08-25T10:00:00.000Z" },
         { id: "T-20260825-0002-tt", title: "Orphan area", status: "pool", area: "Rare niche", relationships: { dependsOn: [], blocks: [], related: [] }, createdAt: "2026-08-25T10:00:00.000Z", updatedAt: "2026-08-25T10:00:00.000Z" },
@@ -360,23 +360,5 @@ describe("planner commands", () => {
 
     expect(result.ok).toBe(false);
     expect(result.data).toBe(original);
-  });
-
-  test("journal writes preserve full tagged references", () => {
-    const result = executePlannerCommand(
-      createEmptyData(),
-      {
-        type: "journal.set",
-        date: "2026-08-25",
-        note: "Worked on @T-20260825-0042-ab",
-      },
-      context,
-    );
-
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.data.daily["2026-08-25"].taskReferences).toEqual([
-      "T-20260825-0042-ab",
-    ]);
   });
 });

@@ -31,8 +31,6 @@ function data(overrides: Partial<PlannerData> = {}): PlannerData {
     version: 4,
     daily: {},
     weekly: {},
-    habits: [],
-    habitLogs: [],
     domains: [{ id: "d1", name: "Work", color: "#287c76", createdAt: NOW, archived: false }],
     areas: [{ id: "a1", name: "General", domainId: "d1", color: "#287c76", createdAt: NOW, archived: false }],
     pursuits: [],
@@ -63,8 +61,6 @@ function parse(files: Map<string, string>): StoreContents {
     domains: read("domains.json", []),
     areas: read("areas.json", []),
     pursuits: read("pursuits.json", []),
-    habits: read("habits.json", []),
-    habitLogs: read("habit-logs.json", []),
     weekly: read("weeks.json", {}),
     months,
   };
@@ -98,8 +94,6 @@ describe("projectToFiles", () => {
                 status: "scheduled",
               }),
             ],
-            note: "",
-            taskReferences: [],
           },
         },
       }),
@@ -109,16 +103,28 @@ describe("projectToFiles", () => {
     expect(files.has(`${MONTHS_DIR}/2026-12.json`)).toBe(false);
   });
 
-  test("skips a day that has neither a note nor a reference", () => {
+  test("skips a day with no tasks", () => {
     const files = projectToFiles(
       data({
         daily: {
-          "2026-08-04": { date: "2026-08-04", tasks: [], note: "", taskReferences: [] },
+          "2026-08-04": { date: "2026-08-04", tasks: [] },
         },
       }),
     );
 
     expect(files.has(`${MONTHS_DIR}/2026-08.json`)).toBe(false);
+  });
+
+  test("writes no Habit or Journal data", () => {
+    const files = projectToFiles(
+      data({ daily: { "2026-08-04": { date: "2026-08-04", tasks: [task("T-20260804-0001")] } } }),
+    );
+
+    expect(files.has("habits.json")).toBe(false);
+    expect(files.has("habit-logs.json")).toBe(false);
+    expect(JSON.parse(files.get(`${MONTHS_DIR}/2026-08.json`) ?? "{}")).toEqual({
+      tasks: [expect.objectContaining({ id: "T-20260804-0001" })],
+    });
   });
 
   test("orders tasks by id so the file does not churn on reload", () => {
@@ -129,8 +135,6 @@ describe("projectToFiles", () => {
             "2026-08-04": {
               date: "2026-08-04",
               tasks: ids.map((id) => task(id)),
-              note: "",
-              taskReferences: [],
             },
           },
         }),
@@ -149,12 +153,9 @@ describe("round trip", () => {
         "2026-08-04": {
           date: "2026-08-04",
           tasks: [task("T-20260804-0001", { title: "Ship it", status: "doing", area: "a1", pursuitId: "p1" })],
-          note: "Started on the shell.",
-          taskReferences: ["T-20260804-0001"],
         },
       },
       weekly: { "2026-08-03": { weekStart: "2026-08-03", notes: "Quiet week" } },
-      habitLogs: [{ habitId: "h1", date: "2026-08-04", done: true }],
       pursuits: [{ id: "p1", name: "Launch", homeAreaId: "a1", participatingAreaIds: [], status: "active", createdAt: NOW, updatedAt: NOW }],
       nextTaskId: 2,
     });
@@ -164,13 +165,27 @@ describe("round trip", () => {
     expect(Object.keys(restored.daily)).toEqual(["2026-08-04"]);
     expect(restored.daily["2026-08-04"].tasks.map((t) => t.id)).toEqual(["T-20260804-0001"]);
     expect(restored.daily["2026-08-04"].tasks[0].title).toBe("Ship it");
-    expect(restored.daily["2026-08-04"].note).toBe("Started on the shell.");
-    expect(restored.daily["2026-08-04"].taskReferences).toEqual(["T-20260804-0001"]);
     expect(restored.weekly["2026-08-03"].notes).toBe("Quiet week");
-    expect(restored.habitLogs).toEqual([{ habitId: "h1", date: "2026-08-04", done: true }]);
     expect(restored.domains.map((domain) => domain.name)).toContain("Work");
     expect(restored.pursuits[0].name).toBe("Launch");
     expect(restored.daily["2026-08-04"].tasks[0].pursuitId).toBe("p1");
+  });
+
+  test("ignores journal notes in month files from earlier versions", () => {
+    const restored = assemble({
+      ...parse(projectToFiles(data())),
+      months: {
+        "2026-08": {
+          tasks: [task("T-20260804-0001")],
+          notes: { "2026-08-04": { note: "old journal", taskReferences: [] } },
+        },
+      },
+    });
+
+    expect(restored.daily["2026-08-04"]).toEqual({
+      date: "2026-08-04",
+      tasks: [expect.objectContaining({ id: "T-20260804-0001" })],
+    });
   });
 
   test("rebuilds the id counter from the tasks on disk", () => {
@@ -179,8 +194,6 @@ describe("round trip", () => {
         "2026-08-04": {
           date: "2026-08-04",
           tasks: [task("T-20260804-0042")],
-          note: "",
-          taskReferences: [],
         },
       },
       // Deliberately stale, as it would be after a hand-edit or a half-sync.
@@ -192,25 +205,23 @@ describe("round trip", () => {
 });
 
 describe("diffFiles", () => {
-  const withTask = (month: string, id: string, note: string) =>
+  const withTask = (month: string, id: string, title = id) =>
     projectToFiles(
       data({
         daily: {
           [`${month}-04`]: {
             date: `${month}-04`,
-            tasks: [task(id, { createdAt: `${month}-04T09:00:00.000Z` })],
-            note,
-            taskReferences: [],
+            tasks: [task(id, { title, createdAt: `${month}-04T09:00:00.000Z` })],
           },
         },
       }),
     );
 
   test("leaves an untouched month alone", () => {
-    const before = new Map([...withTask("2026-07", "T-20260704-0001", "")]);
+    const before = new Map([...withTask("2026-07", "T-20260704-0001")]);
     const after = new Map([
-      ...withTask("2026-07", "T-20260704-0001", ""),
-      [`${MONTHS_DIR}/2026-08.json`, serialise({ tasks: [], notes: {} })],
+      ...withTask("2026-07", "T-20260704-0001"),
+      [`${MONTHS_DIR}/2026-08.json`, serialise({ tasks: [] })],
     ]);
 
     const changes = diffFiles(before, after);
@@ -221,22 +232,22 @@ describe("diffFiles", () => {
 
   test("rewrites a month whose contents changed", () => {
     const changes = diffFiles(
-      withTask("2026-08", "T-20260804-0001", ""),
-      withTask("2026-08", "T-20260804-0001", "now with a note"),
+      withTask("2026-08", "T-20260804-0001"),
+      withTask("2026-08", "T-20260804-0001", "renamed"),
     );
 
     expect([...changes.write.keys()]).toContain(`${MONTHS_DIR}/2026-08.json`);
   });
 
   test("removes a month that no longer has anything in it", () => {
-    const changes = diffFiles(withTask("2026-08", "T-20260804-0001", ""), projectToFiles(data()));
+    const changes = diffFiles(withTask("2026-08", "T-20260804-0001"), projectToFiles(data()));
 
     expect(changes.remove).toEqual([`${MONTHS_DIR}/2026-08.json`]);
   });
 
   test("writes nothing when nothing moved", () => {
-    const files = withTask("2026-08", "T-20260804-0001", "steady");
-    const changes = diffFiles(files, withTask("2026-08", "T-20260804-0001", "steady"));
+    const files = withTask("2026-08", "T-20260804-0001");
+    const changes = diffFiles(files, withTask("2026-08", "T-20260804-0001"));
 
     expect(changes.write.size).toBe(0);
     expect(changes.remove).toEqual([]);

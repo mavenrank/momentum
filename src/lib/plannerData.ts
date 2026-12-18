@@ -16,32 +16,13 @@ export function createId(): string {
 }
 
 export function createEmptyData(): PlannerData {
-  const now = new Date();
-  const nowIso = now.toISOString();
-  const today = toDateKey(now);
+  const nowIso = new Date().toISOString();
   const domains = seedDomains(createId, nowIso);
 
   return {
     version: 4,
     daily: {},
     weekly: {},
-    habits: [
-      {
-        id: createId(),
-        name: "Plan the day",
-        color: "#287c76",
-        createdAt: today,
-        archived: false,
-      },
-      {
-        id: createId(),
-        name: "Journal",
-        color: "#a45c40",
-        createdAt: today,
-        archived: false,
-      },
-    ],
-    habitLogs: [],
     domains,
     areas: seedOrganizedAreas(createId, nowIso, domains),
     pursuits: [],
@@ -51,7 +32,7 @@ export function createEmptyData(): PlannerData {
 }
 
 export function createDailyEntry(date: string): DailyEntry {
-  return { date, tasks: [], note: "", taskReferences: [] };
+  return { date, tasks: [] };
 }
 
 export function createWeeklyEntry(weekStart: string): WeeklyEntry {
@@ -112,8 +93,6 @@ export function normalizePlannerData(input: PlannerData): PlannerData {
         tasks: (Array.isArray(entry?.tasks) ? entry.tasks : [])
           .filter((task) => task && typeof task.id === "string")
           .map((task) => normalizeTask(task, date)),
-        note: entry?.note ?? "",
-        taskReferences: Array.isArray(entry?.taskReferences) ? entry.taskReferences : [],
       } satisfies DailyEntry,
     ]),
   );
@@ -143,8 +122,6 @@ export function normalizePlannerData(input: PlannerData): PlannerData {
     version: 4,
     daily,
     weekly,
-    habits: Array.isArray(input.habits) ? input.habits : [],
-    habitLogs: Array.isArray(input.habitLogs) ? input.habitLogs : [],
     domains,
     areas,
     pursuits: Array.isArray(input.pursuits) ? input.pursuits : [],
@@ -321,7 +298,6 @@ export function deleteTask(data: PlannerData, taskId: string): PlannerData {
               : task.relationships.followUpOf,
         },
       })),
-      taskReferences: entry.taskReferences.filter((id) => id !== taskId),
     };
   }
 

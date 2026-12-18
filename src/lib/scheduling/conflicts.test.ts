@@ -55,8 +55,6 @@ describe("schedule validation", () => {
     data.daily["2026-08-25"] = {
       date: "2026-08-25",
       tasks: [existing, done],
-      note: "",
-      taskReferences: [],
     };
 
     expect(findTimeConflicts(data, task("candidate", "09:30-10:30"))).toEqual([

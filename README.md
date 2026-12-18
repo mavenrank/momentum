@@ -3,10 +3,8 @@
 Momentum is a lightweight planning app for personal accountability.
 
 It is a solo planner with local-first data, portable JSON backups, natural-language
-task capture, a continuous calendar, and dynamic habits. Journal entries and
-their task references remain in the data model, but the journal view is currently
-hidden. Future phases can add friend/accountability views without
-changing the core app shape.
+task capture, and a continuous calendar. Habits and journaling live in a separate
+app, `better.`.
 
 ## Stack
 
@@ -70,7 +68,6 @@ unless `--warn-conflict` or `--allow-conflict` is explicit. See
   once, rows resize so the active month fills the viewport, and the scroll settles
   onto month boundaries. The month and year float over the grid and roll in the
   direction of travel.
-- **Habits** — weekly matrix with add and archive.
 - **Pursuits** — browse Domains, Areas, and Pursuits in one view. An Area can hold
   direct tasks and multiple Pursuits. A Pursuit has one home Area and can also
   participate in other Areas. Pursuits can be held, completed, or archived.

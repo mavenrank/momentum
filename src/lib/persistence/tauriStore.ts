@@ -5,8 +5,6 @@ import type {
   DailyEntry,
   DailyTask,
   Domain,
-  Habit,
-  HabitLog,
   PlannerData,
   Pursuit,
   WeeklyEntry,
@@ -23,11 +21,8 @@ import type {
  *     domains.json       broad Domains and their colours
  *     areas.json         areas and their colours
  *     pursuits.json      named efforts and their lifecycle status
- *     habits.json        habit definitions
- *     habit-logs.json    daily habit ticks
  *     weeks.json         weekly notes, keyed by week start
- *     months/YYYY-MM.json  every task *created* that month, plus that month's
- *                          day notes
+ *     months/YYYY-MM.json  every task *created* that month
  *
  * Sharing the layout rather than inventing a second one is the whole reason to
  * prefer this over SQLite: the CLI keeps working unchanged, the folder stays
@@ -45,10 +40,14 @@ export const META_FILE = "meta.json";
 export const AREAS_FILE = "areas.json";
 export const DOMAINS_FILE = "domains.json";
 export const PURSUITS_FILE = "pursuits.json";
-export const HABITS_FILE = "habits.json";
-export const HABIT_LOGS_FILE = "habit-logs.json";
 export const WEEKS_FILE = "weeks.json";
 export const MONTHS_DIR = "months";
+
+/**
+ * Files earlier versions wrote for Habits and the Journal, which now live in a
+ * separate app. The shell deletes them when it finds them.
+ */
+export const RETIRED_FILES = ["habits.json", "habit-logs.json"];
 
 export interface MetaFile {
   version: number;
@@ -56,14 +55,10 @@ export interface MetaFile {
   updatedAt: string;
 }
 
-export interface MonthNote {
-  note: string;
-  taskReferences: string[];
-}
-
 export interface MonthFile {
   tasks: DailyTask[];
-  notes: Record<string, MonthNote>;
+  /** Journal notes written by earlier versions; read only to detect them. */
+  notes?: unknown;
 }
 
 /** Everything read off disk, already parsed. */
@@ -72,8 +67,6 @@ export interface StoreContents {
   areas: Area[];
   domains: Domain[];
   pursuits: Pursuit[];
-  habits: Habit[];
-  habitLogs: HabitLog[];
   weekly: Record<string, WeeklyEntry>;
   /** Keyed by `YYYY-MM`. */
   months: Record<string, MonthFile>;
@@ -132,7 +125,7 @@ export function projectToFiles(data: PlannerData): Map<string, string> {
   const bucket = (month: string): MonthFile => {
     let entry = months.get(month);
     if (!entry) {
-      entry = { tasks: [], notes: {} };
+      entry = { tasks: [] };
       months.set(month, entry);
     }
     return entry;
@@ -141,13 +134,6 @@ export function projectToFiles(data: PlannerData): Map<string, string> {
   for (const [date, entry] of Object.entries(data.daily)) {
     for (const task of entry.tasks) {
       bucket(homeMonth(task, date)).tasks.push(task);
-    }
-    // An empty note on a day with nothing referenced is not worth a record.
-    if (entry.note || entry.taskReferences.length > 0) {
-      bucket(monthOf(date)).notes[date] = {
-        note: entry.note,
-        taskReferences: entry.taskReferences,
-      };
     }
   }
 
@@ -163,8 +149,6 @@ export function projectToFiles(data: PlannerData): Map<string, string> {
   files.set(AREAS_FILE, serialise(data.areas));
   files.set(DOMAINS_FILE, serialise(data.domains));
   files.set(PURSUITS_FILE, serialise(data.pursuits));
-  files.set(HABITS_FILE, serialise(data.habits));
-  files.set(HABIT_LOGS_FILE, serialise(data.habitLogs));
   files.set(WEEKS_FILE, serialise(data.weekly));
   files.set(
     META_FILE,
@@ -183,10 +167,6 @@ export function projectToFiles(data: PlannerData): Map<string, string> {
 /** Rebuilds `PlannerData` from the parsed contents of the folder. */
 export function assemble(contents: StoreContents): PlannerData {
   const daily: Record<string, DailyEntry> = {};
-  const ensure = (date: string): DailyEntry => {
-    daily[date] ??= { date, tasks: [], note: "", taskReferences: [] };
-    return daily[date];
-  };
 
   // Month keys are sorted so task order within a day is stable across loads.
   for (const month of Object.keys(contents.months).sort()) {
@@ -199,13 +179,7 @@ export function assemble(contents: StoreContents): PlannerData {
       if (!date) {
         continue;
       }
-      ensure(date).tasks.push(task);
-    }
-
-    for (const [date, note] of Object.entries(file.notes ?? {})) {
-      const entry = ensure(date);
-      entry.note = note.note ?? "";
-      entry.taskReferences = note.taskReferences ?? [];
+      (daily[date] ??= { date, tasks: [] }).tasks.push(task);
     }
   }
 
@@ -216,8 +190,6 @@ export function assemble(contents: StoreContents): PlannerData {
     version: contents.meta?.version ?? 4,
     daily,
     weekly: contents.weekly,
-    habits: contents.habits,
-    habitLogs: contents.habitLogs,
     areas: contents.areas,
     domains: contents.domains,
     pursuits: contents.pursuits ?? [],

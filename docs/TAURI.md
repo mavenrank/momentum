@@ -102,10 +102,8 @@ meta.json            schema version, task-ID counter, last update time
 domains.json         broad Domains and their colours
 areas.json           areas and their colours
 pursuits.json        named efforts, lifecycle status, home and participating Areas
-habits.json          habit definitions
-habit-logs.json      daily habit ticks
 weeks.json           weekly notes, keyed by week start
-months/YYYY-MM.json  tasks created that month, plus that month's day notes
+months/YYYY-MM.json  tasks created that month
 ```
 
 **JSON over SQLite**, for three reasons. The CLI keeps working on the folder

@@ -14,11 +14,10 @@ import {
 import {
   AREAS_FILE,
   DOMAINS_FILE,
-  HABITS_FILE,
-  HABIT_LOGS_FILE,
   META_FILE,
   MONTHS_DIR,
   PURSUITS_FILE,
+  RETIRED_FILES,
   WEEKS_FILE,
   assemble,
   diffFiles,
@@ -31,7 +30,7 @@ import {
 import type { QuotaErrorHandler, Repository } from "./repository";
 import { createEmptyData } from "../plannerData";
 import { createDeviceTag, setDeviceTag } from "../taskId";
-import type { Area, Domain, Habit, HabitLog, PlannerData, Pursuit, WeeklyEntry } from "../../types/planner";
+import type { Area, Domain, PlannerData, Pursuit, WeeklyEntry } from "../../types/planner";
 
 /**
  * A `Repository` backed by a folder of JSON on the real filesystem.
@@ -170,7 +169,6 @@ async function readStore(dataDir: string): Promise<StoreContents> {
       const month = entry.name.replace(/\.json$/, "");
       months[month] = await readJsonFile<MonthFile>(await join(monthsDir, entry.name), {
         tasks: [],
-        notes: {},
       });
     }
   }
@@ -180,8 +178,6 @@ async function readStore(dataDir: string): Promise<StoreContents> {
     areas: await readJsonFile<Area[]>(await join(dataDir, AREAS_FILE), []),
     domains: await readJsonFile<Domain[]>(await join(dataDir, DOMAINS_FILE), []),
     pursuits: await readJsonFile<Pursuit[]>(await join(dataDir, PURSUITS_FILE), []),
-    habits: await readJsonFile<Habit[]>(await join(dataDir, HABITS_FILE), []),
-    habitLogs: await readJsonFile<HabitLog[]>(await join(dataDir, HABIT_LOGS_FILE), []),
     weekly: await readJsonFile<Record<string, WeeklyEntry>>(await join(dataDir, WEEKS_FILE), {}),
     months,
   };
@@ -215,6 +211,22 @@ async function writeStore(
   }
 
   return after;
+}
+
+/**
+ * Deletes Habit and Journal files left by earlier versions. Returns true when
+ * the folder held any, so the caller rewrites month files without their notes.
+ */
+async function removeRetiredData(dataDir: string, contents: StoreContents): Promise<boolean> {
+  let found = Object.values(contents.months).some((month) => month.notes !== undefined);
+  for (const name of RETIRED_FILES) {
+    const path = await join(dataDir, name);
+    if (await exists(path)) {
+      await remove(path);
+      found = true;
+    }
+  }
+  return found;
 }
 
 /* ------------------------------------------------------------- repository -- */
@@ -258,7 +270,7 @@ export function createTauriRepository(): Repository {
         }
 
         const data = assemble(contents);
-        if (contents.meta.version < 4) {
+        if (contents.meta.version < 4 || (await removeRetiredData(dataDir, contents))) {
           snapshot = await writeStore(dataDir, new Map(), data);
           return data;
         }

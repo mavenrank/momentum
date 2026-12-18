@@ -106,8 +106,6 @@ const layout = (repo) => ({
   areas: join(repo, "areas.json"),
   domains: join(repo, "domains.json"),
   pursuits: join(repo, "pursuits.json"),
-  habits: join(repo, "habits.json"),
-  habitLogs: join(repo, "habit-logs.json"),
   weeks: join(repo, "weeks.json"),
 });
 
@@ -134,12 +132,12 @@ async function commandImport(exportPath, repo, options) {
   const paths = layout(repo);
   await mkdir(paths.months, { recursive: true });
 
-  // Group tasks and day notes into monthly buckets.
+  // Group tasks into monthly buckets.
   const months = new Map();
   const bucket = (month) => {
     let entry = months.get(month);
     if (!entry) {
-      entry = { tasks: [], notes: {} };
+      entry = { tasks: [] };
       months.set(month, entry);
     }
     return entry;
@@ -151,12 +149,6 @@ async function commandImport(exportPath, repo, options) {
       const homeDate = (task.createdAt ?? "").slice(0, 10) || date;
       bucket(monthOf(homeDate)).tasks.push(task);
       taskCount += 1;
-    }
-    if (entry.note || (entry.taskReferences ?? []).length > 0) {
-      bucket(monthOf(date)).notes[date] = {
-        note: entry.note ?? "",
-        taskReferences: entry.taskReferences ?? [],
-      };
     }
   }
 
@@ -173,8 +165,6 @@ async function commandImport(exportPath, repo, options) {
     [paths.areas, data.areas ?? []],
     [paths.domains, data.domains ?? []],
     [paths.pursuits, data.pursuits ?? []],
-    [paths.habits, data.habits ?? []],
-    [paths.habitLogs, data.habitLogs ?? []],
     [paths.weeks, data.weekly ?? {}],
     [
       paths.meta,
@@ -223,7 +213,7 @@ async function commandBuild(repo, outPath) {
 
   const meta = await readJson(paths.meta);
   const daily = {};
-  const ensure = (date) => (daily[date] ??= { date, tasks: [], note: "", taskReferences: [] });
+  const ensure = (date) => (daily[date] ??= { date, tasks: [] });
 
   let taskCount = 0;
   const monthFiles = existsSync(paths.months)
@@ -239,19 +229,12 @@ async function commandBuild(repo, outPath) {
       ensure((task.createdAt ?? "").slice(0, 10)).tasks.push(task);
       taskCount += 1;
     }
-    for (const [date, note] of Object.entries(month.notes ?? {})) {
-      const entry = ensure(date);
-      entry.note = note.note ?? "";
-      entry.taskReferences = note.taskReferences ?? [];
-    }
   }
 
   const bundle = {
     version: meta.version ?? SCHEMA_VERSION,
     daily,
     weekly: existsSync(paths.weeks) ? await readJson(paths.weeks) : {},
-    habits: existsSync(paths.habits) ? await readJson(paths.habits) : [],
-    habitLogs: existsSync(paths.habitLogs) ? await readJson(paths.habitLogs) : [],
     areas: existsSync(paths.areas) ? await readJson(paths.areas) : [],
     domains: existsSync(paths.domains) ? await readJson(paths.domains) : [],
     pursuits: existsSync(paths.pursuits) ? await readJson(paths.pursuits) : [],
@@ -287,14 +270,14 @@ async function commandStatus(repo) {
     const month = await readJson(join(paths.months, name));
     const count = (month.tasks ?? []).length;
     total += count;
-    rows.push([name.replace(".json", ""), count, Object.keys(month.notes ?? {}).length]);
+    rows.push([name.replace(".json", ""), count]);
   }
 
   console.log(`momentum-data at ${repo}`);
   console.log(paint("dim", `  schema v${meta.version} · next id ${meta.nextTaskId} · updated ${meta.updatedAt}`));
   console.log("");
-  for (const [month, tasks, notes] of rows) {
-    console.log(`  ${month}  ${String(tasks).padStart(4)} tasks  ${String(notes).padStart(3)} notes`);
+  for (const [month, tasks] of rows) {
+    console.log(`  ${month}  ${String(tasks).padStart(4)} tasks`);
   }
   console.log("");
   console.log(`  ${total} tasks total across ${rows.length} months`);
@@ -338,10 +321,8 @@ code, and no code lives here.
 | \`meta.json\` | Schema version, the task-ID counter, last update time |
 | \`domains.json\` | Broad Domains and their colours |
 | \`areas.json\` | Areas and their Domain |
-| \`habits.json\` | Habit definitions |
-| \`habit-logs.json\` | Daily habit ticks |
 | \`weeks.json\` | Weekly notes, keyed by week start |
-| \`months/YYYY-MM.json\` | Every task *created* that month, plus that month's day notes |
+| \`months/YYYY-MM.json\` | Every task *created* that month |
 
 Tasks are filed by the month they were **created**, not the month they are
 scheduled for. A creation date never changes, so a past month's file stops

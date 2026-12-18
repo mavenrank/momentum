@@ -152,17 +152,6 @@ export function validatePlannerData(data: PlannerData): ValidationReport {
         issue("warning", "DATED_POOL_TASK", "Pool task still has a scheduled date.", task.id);
       }
     }
-
-    for (const reference of entry.taskReferences) {
-      if (!taskIds.has(reference) && !tasks.some((task) => task.id === reference)) {
-        issue(
-          "warning",
-          "DANGLING_JOURNAL_REFERENCE",
-          `Journal entry ${date} references missing task ${reference}.`,
-          date,
-        );
-      }
-    }
   }
 
   if (!Number.isSafeInteger(data.nextTaskId) || data.nextTaskId < 1) {
@@ -177,35 +166,6 @@ export function validatePlannerData(data: PlannerData): ValidationReport {
       "STALE_TASK_COUNTER",
       `nextTaskId ${data.nextTaskId} must be greater than existing counter ${highestCounter}.`,
     );
-  }
-
-  const habitIds = new Set<string>();
-  const habitNames = new Set<string>();
-  for (const habit of data.habits) {
-    if (habitIds.has(habit.id)) {
-      issue("error", "DUPLICATE_HABIT_ID", `Duplicate habit ID: ${habit.id}.`, habit.id);
-    }
-    habitIds.add(habit.id);
-    const name = habit.name.trim().toLowerCase();
-    if (habitNames.has(name)) {
-      issue("error", "DUPLICATE_HABIT_NAME", `Duplicate habit name: ${habit.name}.`, habit.id);
-    }
-    habitNames.add(name);
-  }
-
-  const logKeys = new Set<string>();
-  for (const log of data.habitLogs) {
-    const key = `${log.habitId}::${log.date}`;
-    if (logKeys.has(key)) {
-      issue("error", "DUPLICATE_HABIT_LOG", `Duplicate habit log: ${key}.`, key);
-    }
-    logKeys.add(key);
-    if (!habitIds.has(log.habitId)) {
-      issue("error", "ORPHAN_HABIT_LOG", `Habit log references missing habit.`, key);
-    }
-    if (!isValidDateKey(log.date)) {
-      issue("error", "INVALID_HABIT_DATE", `Invalid habit-log date: ${log.date}.`, key);
-    }
   }
 
   for (const [weekStart, entry] of Object.entries(data.weekly)) {
