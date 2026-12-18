@@ -32,12 +32,12 @@ build sync on.
 
 Modeled on `better.`'s sync, which works well. Work that has to come first:
 
-- **Task IDs that cannot collide.** IDs come from one counter (`nextTaskId`) plus a per-device tag.
-  Two devices offline could still both hand out the same counter value, so the merge has to be
-  checked against this.
-- **Mergeable records.** Every record carries `updatedAt`, and deletions are kept as tombstones
-  (`deletedAt`) in IndexedDB. The Tauri folder store has no tombstones yet.
-- **One storage format** that both the browser and the desktop shell sync through.
+- **One storage format** that the browser, the desktop shell and the CLI all read and sync through.
+  Today there are several (see `docs/AUDIT-2026-12.md`).
+- **Mergeable records.** IndexedDB rows carry `updatedAt` and keep deletions as tombstones
+  (`deletedAt`). The Tauri folder store has neither per-row stamps nor tombstones.
+- **Task IDs.** IDs pair a shared counter (`nextTaskId`) with a two-character device tag, which has
+  only 1,296 values, and every device writes the counter. Check both against `better.`'s scheme.
 
 ## After: phone version
 
