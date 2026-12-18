@@ -212,6 +212,7 @@ function TimeBlock({
   // While a handle is held, the block follows the pointer locally; the change is
   // only written back on release so the store isn't touched every frame.
   const [preview, setPreview] = React.useState<{ start: number; end: number } | null>(null);
+  const lastCompletionClick = React.useRef(-Infinity);
 
   const start = preview?.start ?? block.start;
   const end = preview?.end ?? block.end;
@@ -292,7 +293,10 @@ function TimeBlock({
         title={`${task.title} — ${formatTimeOfDay(`${minutesToTime(start)}-${minutesToTime(end)}`)}`}
         onFocus={() => onSelect(task.id)}
         onClick={() => onSelect(task.id)}
-        onDoubleClick={() => onOpenDetail(task.id)}
+        onDoubleClick={() => {
+          if (performance.now() - lastCompletionClick.current < 600) return;
+          onOpenDetail(task.id);
+        }}
         onContextMenu={(event) => onContextMenu(event, task.id)}
         className={cn(
           "relative flex h-full cursor-grab flex-col overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-left shadow-sm transition-shadow active:cursor-grabbing focus:outline-none",
@@ -315,8 +319,10 @@ function TimeBlock({
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
+              lastCompletionClick.current = performance.now();
               onToggleDone(task.id);
             }}
+            onDoubleClick={(event) => event.stopPropagation()}
             className={cn(
               "mt-px grid size-3.5 shrink-0 place-items-center rounded-full border-2 transition-colors",
               done ? "text-background" : "text-transparent hover:text-muted-foreground",

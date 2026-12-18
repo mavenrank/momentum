@@ -109,12 +109,14 @@ export const TaskCard = React.forwardRef<HTMLDivElement, TaskCardProps>(function
     onFollowUp,
     onReturnToPool,
     className,
+    onDoubleClick,
     ...props
   },
   ref,
 ) {
   const [draft, setDraft] = React.useState(task.title);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const lastCompletionClick = React.useRef(-Infinity);
 
   React.useEffect(() => {
     if (editing) {
@@ -158,6 +160,10 @@ export const TaskCard = React.forwardRef<HTMLDivElement, TaskCardProps>(function
         className,
       )}
       {...props}
+      onDoubleClick={(event) => {
+        if (performance.now() - lastCompletionClick.current < 600) return;
+        onDoubleClick?.(event);
+      }}
     >
       {/* The area dot doubles as the completion control: its ring carries the
           area colour, and ticking it fills the circle in. */}
@@ -168,8 +174,10 @@ export const TaskCard = React.forwardRef<HTMLDivElement, TaskCardProps>(function
           aria-checked={done}
           aria-label={done ? `Mark “${task.title}” as not done` : `Mark “${task.title}” as done`}
           title={done ? "Mark as not done" : "Mark as done"}
+          onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
+            lastCompletionClick.current = performance.now();
             onToggleDone();
           }}
           onDoubleClick={(event) => event.stopPropagation()}
